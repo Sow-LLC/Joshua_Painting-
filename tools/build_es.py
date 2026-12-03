@@ -151,6 +151,8 @@ def build_es(site, urls, extra=("404.html",)):
         if path:
             doc = doc.replace(f'<link rel="canonical" href="{site}{path}">', f'<link rel="canonical" href="{site}/es{path}">')
             doc = doc.replace(f'<meta property="og:url" content="{site}{path}">', f'<meta property="og:url" content="{site}/es{path}">')
+            if path != "/":   # the Service data on /es/ pages describes the Spanish page (the business @id/url stays the home page)
+                doc = doc.replace(f'"url": "{site}{path}"', f'"url": "{site}/es{path}"')
         doc = doc.replace('<meta property="og:locale" content="en_US">\n<meta property="og:locale:alternate" content="es_US">',
                           '<meta property="og:locale" content="es_US">\n<meta property="og:locale:alternate" content="en_US">')
         dest = out_root / (f.relative_to(PUB))

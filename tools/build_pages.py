@@ -68,15 +68,15 @@ def business_ld():
         "sameAs": [YELP, FACEBOOK],
     }
 
-def seo(path, title, desc, image, ld=None, noindex=False):
+def seo(path, title, desc, image, ld=None, noindex=False, tkey=None, dkey=None):
     """Canonical URL, share preview (Open Graph / Twitter) and structured data, between markers."""
     img = f"{SITE}/img/work/{image}.jpg"
     tags = [
         f'<link rel="canonical" href="{SITE}{path}">',
         '<meta property="og:type" content="website">',
-        '<meta property="og:site_name" content="Joshua\'s Painting Service">',
-        f'<meta property="og:title" content="{e(title)}">',
-        f'<meta property="og:description" content="{e(desc)}">',
+        '<meta property="og:site_name" content="Joshua Painting JM &amp; Waterproofing">',
+        f'<meta property="og:title"{tr(tkey)} content="{e(title)}">',
+        f'<meta property="og:description"{tr(dkey)} content="{e(desc)}">',
         f'<meta property="og:url" content="{SITE}{path}">',
         f'<meta property="og:image" content="{img}">',
         '<meta property="og:locale" content="en_US">',
@@ -88,6 +88,10 @@ def seo(path, title, desc, image, ld=None, noindex=False):
     for block in (ld or []):
         tags.append('<script type="application/ld+json">' + json.dumps(block, ensure_ascii=False) + "</script>")
     return "<!-- seo -->\n" + "\n".join(tags) + "\n<!-- /seo -->\n"
+
+def tr(key):
+    """data-i18n-attr so build_es.py swaps in the Spanish (share previews of /es/ pages)."""
+    return f' data-i18n-attr="content:{key}"' if key else ""
 
 def crumbs_ld(items):
     return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -135,6 +139,21 @@ def photo(name, cls="work-item", lazy=True, caption=True):
     return f'<figure class="{cls}" data-cat="{cat}">{img}{cap}</figure>'
 
 # ───────────────────────── services ─────────────────────────
+# Search-result descriptions (≤160 characters; Google cuts longer ones off).
+SERVICE_DESC = {
+    "interior": ("Interior painting in Hercules and the East Bay: walls repaired first, floors protected, two full coats. Free written estimates. Call (510) 369-9079.",
+                 "Pintura de interiores en Hercules y el East Bay: reparamos paredes, protegemos pisos y damos dos manos. Presupuesto gratis: (510) 369-9079."),
+    "exterior": ("Exterior house painting in Hercules and the East Bay: washing, scraping, caulking, primer and two coats. Free written estimates. (510) 369-9079.",
+                 "Pintura de exteriores en Hercules y el East Bay: lavado, raspado, sellado, primer y dos manos. Presupuesto gratis por escrito: (510) 369-9079."),
+    "cabinets": ("Kitchen and bathroom cabinet painting in Hercules and the East Bay. A new look for far less than new cabinets. Free written estimates.",
+                 "Pintura de gabinetes de cocina y baño en Hercules y el East Bay. Un cambio total por mucho menos que gabinetes nuevos. Presupuesto gratis."),
+    "wall-repair": ("Drywall patching, crack repair, texture and wallpaper removal in Hercules and the East Bay, ready for paint. Free written estimates.",
+                    "Resane de tablaroca, grietas, textura y retiro de papel tapiz en Hercules y el East Bay, listo para pintar. Presupuesto gratis por escrito."),
+    "waterproofing": ("Deck, stair, masonry and exterior wall waterproofing in Hercules and the East Bay. Keep rain out and paint lasting. Free estimates.",
+                      "Impermeabilización de terrazas, escaleras, mampostería y muros en Hercules y el East Bay. Que la lluvia no entre. Presupuesto gratis."),
+    "commercial": ("Commercial painting for offices, shops, restaurants and rentals in Hercules and the East Bay. Nights and weekends available. Free estimates.",
+                   "Pintura comercial para oficinas, tiendas, restaurantes y rentas en Hercules y el East Bay. Noches y fines de semana. Presupuesto gratis."),
+}
 # gid = key prefix already used in i18n.js (svc.<gid>.title / body / i1…)
 SERVICES = [
     dict(slug="interior", gid="interior", scope="interior", n=1,
@@ -386,7 +405,7 @@ def head(path, key, title, dkey, desc, es_title, es_desc, image="cape-cod-exteri
     post = re.sub(r'<link rel="alternate" hreflang="x-default" href="[^"]*">', f'<link rel="alternate" hreflang="x-default" href="{path}">', post)
     return (pre + f'<title data-i18n="{key}">{e(title)}</title>\n'
             f'<meta name="description" data-i18n-attr="content:{dkey}" content="{e(desc)}">\n'
-            + seo(path, title, desc, image, ld, noindex) + post + "</head>\n<body>\n\n")
+            + seo(path, title, desc, image, ld, noindex, key, dkey) + post + "</head>\n<body>\n\n")
 
 SECTIONS = Path(__file__).resolve().parent / "sections.html"
 
@@ -900,8 +919,9 @@ def build():
 
 {quote_section(src, s["scope"])}'''
         path = f"/services/{s['slug']}/"
-        hd = head(path, f"svcp.{g}.meta", f"{s['h1'][0]} in Hercules, CA — Joshua Painting JM & Waterproofing", f"svcp.{g}.lede", s["lede"][0],
-                  f"{s['h1'][1]} en Hercules, CA — Joshua Painting JM & Waterproofing", s["lede"][1], image=s["hero"],
+        d_en, d_es = SERVICE_DESC[s["slug"]]
+        hd = head(path, f"svcp.{g}.meta", f"{s['h1'][0]} in Hercules, CA — Joshua Painting JM & Waterproofing", f"svcp.{g}.desc", d_en,
+                  f"{s['h1'][1]} en Hercules, CA — Joshua Painting JM & Waterproofing", d_es, image=s["hero"],
                   ld=[{"@context": "https://schema.org", "@type": "Service", "serviceType": s["h1"][0], "name": s["h1"][0],
                        "description": s["lede"][0], "url": SITE + path, "provider": {"@id": BUSINESS_ID},
                        "areaServed": AREAS},
@@ -939,9 +959,9 @@ def build():
   </div>
 </section>'''
     hd = head("/services/", "svc.meta.title", "Services — Joshua Painting JM & Waterproofing", "svc.meta.description",
-              "Everything Joshua Painting JM & Waterproofing does in Hercules, CA: interior and exterior painting, decks, fences, staining, cabinets, wall repair and texturing, wallpaper removal, waterproofing and commercial work.",
+              "Interior and exterior painting, decks, fences, cabinets, wall repair, waterproofing and commercial work in Hercules and the East Bay. Free estimates.",
               "Servicios — Joshua Painting JM & Waterproofing",
-              "Todo lo que hace Joshua Painting JM & Waterproofing en Hercules, CA: pintura de interiores y exteriores, terrazas, cercas, teñido, gabinetes, reparación y textura de paredes, retiro de papel tapiz, impermeabilización y trabajos comerciales.",
+              "Pintura de interiores y exteriores, terrazas, cercas, gabinetes, paredes, impermeabilización y trabajo comercial en Hercules y el East Bay.",
               ld=[crumbs_ld([("Home", "/"), ("Services", "/services/")])])
     built.append(page("/services/", hd, main, []))
 
@@ -1028,7 +1048,9 @@ def build():
         home = home[:k] + "\n\n" + home_tiles + home[k:]
     home_seo = seo("/", "Joshua Painting JM & Waterproofing — Painting & waterproofing in Hercules, CA",
                    "Interior and exterior painting, cabinets, decks, wall repair and waterproofing for homes and businesses in Hercules and the Bay Area. Free estimates. 5.0 on Yelp.",
-                   "cape-cod-exterior", [business_ld()])
+                   "cape-cod-exterior", [business_ld()], tkey="meta.og.title", dkey="meta.og.description")
+    ES.update({"meta.og.title": "Joshua Painting JM & Waterproofing — Pintura e impermeabilización en Hercules, CA",
+               "meta.og.description": "Pintura de interiores y exteriores, gabinetes, terrazas, reparación de paredes e impermeabilización en Hercules y el Área de la Bahía. Presupuestos gratis."})
     if "<!-- seo -->" in home:
         home = re.sub(r"<!-- seo -->.*?<!-- /seo -->\n", lambda m: home_seo, home, flags=re.S)
     else:
